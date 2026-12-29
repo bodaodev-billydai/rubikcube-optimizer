@@ -85,31 +85,49 @@ def iter_next_vecs(vec: tuple[int, ...], last_turn: int = -1):
                 continue
         yield turn_vec(vec, tid), tid
 
-
 class KnownCubeDB:
     def __init__(self, prefix: str = "fin_", max_depth: int | None = None):
         self.prefix = prefix
         avail = latest_known_level(prefix)
         self.depth = avail if max_depth is None else min(avail, max_depth)
-        self.tables: list[dict[int, int]] = []
+        self.level_lows: list[np.ndarray] = []
+        self.level_bounds: list[np.ndarray] = []
         self._load()
     def _load(self):
-        rec_dtype = np.dtype([("state", "u1", 9), ("turn", "<u2"), ("pad", "u1", 2)])
+        rec_dtype = np.dtype([("low", "<u8"), ("high", "u1"), ("turn", "<u2"), ("pad", "u1", 2)])
         for lvl in range(self.depth):
             fn = level_filename(lvl, self.prefix)
             raw = np.fromfile(fn, dtype=rec_dtype)
-            # 利用矩阵点乘将 9 字节小端序一次性转为 Python int 字典
-            powers = (1 << (8 * np.arange(9, dtype=object)))
-            keys = raw["state"].astype(object) @ powers
-            turns = raw["turn"].tolist()
-            self.tables.append(dict(zip(keys.tolist(), turns)))
-        if self.tables:
-            self.tables[0][zip_vec(SOLVED_VEC)] = 0
-
+            if lvl == 0 and len(raw) == 0:
+                self.level_lows.append(np.array([0], dtype=np.uint64))
+                bounds = np.ones(257, dtype=np.intp)
+                bounds[0] = 0
+                self.level_bounds.append(bounds)
+            else:
+                lows = np.ascontiguousarray(raw["low"])
+                highs = raw["high"]
+                bounds = np.searchsorted(highs, np.arange(257, dtype=np.uint16))
+                self.level_lows.append(lows)
+                self.level_bounds.append(bounds)
+    def _contains_in_level(self, lvl: int, kz: int) -> bool:
+        hi = (kz >> 64) & 0xFF
+        lo = np.uint64(kz & 0xFFFFFFFFFFFFFFFF)
+        bounds = self.level_bounds[lvl]
+        s, e = int(bounds[hi]), int(bounds[hi + 1])
+        if s >= e:
+            return False
+        sub = self.level_lows[lvl][s:e]
+        idx = int(np.searchsorted(sub, lo))
+        return idx < len(sub) and sub[idx] == lo
+    def _contains_any_level(self, kz: int) -> bool:
+        for lvl in range(self.depth):
+            if self._contains_in_level(lvl, kz):
+                return True
+        return False
     def lookup_distance_vec(self, vec: tuple[int, ...]) -> int:
         kz, _, _, _ = get_canonical_info_vec(vec)
-        for lvl, table in enumerate(self.tables):
-            if kz in table:
+        for lvl in range(self.depth):
+            if self._contains_in_level(lvl, kz):
                 return lvl
         return -1
     def solve_known_vec(self, vec: tuple[int, ...]) -> tuple[int, ...] | None:
@@ -125,7 +143,7 @@ class KnownCubeDB:
             raise RuntimeError(f"State {vec} claimed dist=1 but no single turn reaches SOLVED_VEC")
         for nxt, tid in iter_next_vecs(vec):
             kz, _, _, _ = get_canonical_info_vec(nxt)
-            if kz in self.tables[dist - 1]:
+            if self._contains_in_level(dist - 1, kz):
                 sub = self.solve_known_vec(nxt)
                 if sub is not None:
                     return (tid,) + sub
@@ -133,7 +151,7 @@ class KnownCubeDB:
         for nxt_rev, tid in iter_next_vecs(rev_cur):
             nxt = reverse_vec(nxt_rev)
             kz, _, _, _ = get_canonical_info_vec(nxt)
-            if kz in self.tables[dist - 1]:
+            if self._contains_in_level(dist - 1, kz):
                 sub = self.solve_known_vec(nxt)
                 if sub is not None:
                     for step in (tid, UNTURN_TURN_IDS[tid]):
@@ -187,13 +205,10 @@ class KnownCubeDB:
     def optimize_full_path(self, turns: tuple[int, ...]) -> tuple[int, ...]:
         pass1 = self.optimize_window_pass(turns)
         return self.optimize_path_suffix(pass1)
-
     def solve_meet_in_middle(self, vec: tuple[int, ...], max_extra_steps: int = 6) -> tuple[int, ...] | None:
         direct = self.solve_known_vec(vec)
         if direct is not None:
             return direct
-        max_known = self.depth - 1
-        all_known_keys = set().union(*self.tables)
         for extra_depth in range(1, max_extra_steps + 1):
             frontier = [(vec, (), -1)]
             for step in range(extra_depth):
@@ -204,20 +219,18 @@ class KnownCubeDB:
                 frontier = next_frontier
                 if not frontier:
                     break
-                # 仅在最后一层（或中间层顺带检测）用 NumPy 批量计算代表元 Key
                 if step == extra_depth - 1:
                     for b_start in range(0, len(frontier), 4096):
                         chunk = frontier[b_start : b_start + 4096]
                         keys = batch_canonical_keys_np([item[0] for item in chunk])
                         for (mid_v, prefix_path, _), kz in zip(chunk, keys):
-                            if kz in all_known_keys:
+                            if self._contains_any_level(kz):
                                 suffix_path = self.solve_known_vec(mid_v)
                                 if suffix_path is not None:
                                     full_path = prefix_path + suffix_path
                                     if apply_turns_vec(vec, full_path) == SOLVED_VEC:
                                         return full_path
         return None
-        
     def optimize_full_path_mitm(self, turns: tuple[int, ...], max_extra_steps: int = 4) -> tuple[int, ...]:
         pass1 = self.optimize_window_pass(turns)
         if not pass1:
@@ -230,16 +243,13 @@ class KnownCubeDB:
         max_known = self.depth - 1
         best_split = 0
         best_suffix = ()
-        # 1. 先用毫秒级直接查表扫完 1 ~ max_known 层
         for k in range(1, min(len(states_from_solved), max_known + 1)):
             opt = self.solve_known_vec(states_from_solved[k])
             if opt is not None:
                 best_split = k
                 best_suffix = opt
-        # 2. 仅对 k > max_known 且可能存在更短解的节点启动双向交汇（从最远端倒序探测，命中即停）
         upper = min(len(states_from_solved) - 1, max_known + max_extra_steps)
         for k in range(upper, max_known, -1):
-            # 只有当剩余步数 k 大于当前已知最优替换收益时才值得搜索
             if k - best_split <= len(best_suffix):
                 break
             opt = self.solve_meet_in_middle(states_from_solved[k], max_extra_steps=max_extra_steps)
@@ -249,4 +259,3 @@ class KnownCubeDB:
                 break
         prefix = pass1[: len(pass1) - best_split]
         return prefix + best_suffix
-
