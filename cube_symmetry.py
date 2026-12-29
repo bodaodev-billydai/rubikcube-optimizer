@@ -1,4 +1,6 @@
 #===cube_symmetry.py===
+import numpy as np 
+
 from cube_core import (
     MAX_VEC_SENTINEL,
     MIRROR_X_TURNS,
@@ -24,6 +26,8 @@ from cube_codec import (
     unbind_turns,
     unzip_vec,
     zip_vec,
+    RECORD_STRIDE, 
+    level_filename,
 )
 
 from cube_numpy_fast import(
@@ -90,11 +94,18 @@ class KnownCubeDB:
         self.tables: list[dict[int, int]] = []
         self._load()
     def _load(self):
-        with open_storage(self.prefix, "rb") as store:
-            for lvl in range(self.depth):
-                self.tables.append(dict(store.iter_all(lvl)))
+        rec_dtype = np.dtype([("state", "u1", 9), ("turn", "<u2"), ("pad", "u1", 2)])
+        for lvl in range(self.depth):
+            fn = level_filename(lvl, self.prefix)
+            raw = np.fromfile(fn, dtype=rec_dtype)
+            # 利用矩阵点乘将 9 字节小端序一次性转为 Python int 字典
+            powers = (1 << (8 * np.arange(9, dtype=object)))
+            keys = raw["state"].astype(object) @ powers
+            turns = raw["turn"].tolist()
+            self.tables.append(dict(zip(keys.tolist(), turns)))
         if self.tables:
             self.tables[0][zip_vec(SOLVED_VEC)] = 0
+
     def lookup_distance_vec(self, vec: tuple[int, ...]) -> int:
         kz, _, _, _ = get_canonical_info_vec(vec)
         for lvl, table in enumerate(self.tables):
@@ -216,14 +227,26 @@ class KnownCubeDB:
         for tid in reversed(pass1):
             cur = unturn_vec(cur, tid)
             states_from_solved.append(cur)
-        max_reach = (self.depth - 1) + max_extra_steps
+        max_known = self.depth - 1
         best_split = 0
         best_suffix = ()
-        for k in range(1, min(len(states_from_solved), max_reach + 1)):
-            opt = self.solve_meet_in_middle(states_from_solved[k], max_extra_steps=max_extra_steps)
+        # 1. 先用毫秒级直接查表扫完 1 ~ max_known 层
+        for k in range(1, min(len(states_from_solved), max_known + 1)):
+            opt = self.solve_known_vec(states_from_solved[k])
             if opt is not None:
                 best_split = k
                 best_suffix = opt
+        # 2. 仅对 k > max_known 且可能存在更短解的节点启动双向交汇（从最远端倒序探测，命中即停）
+        upper = min(len(states_from_solved) - 1, max_known + max_extra_steps)
+        for k in range(upper, max_known, -1):
+            # 只有当剩余步数 k 大于当前已知最优替换收益时才值得搜索
+            if k - best_split <= len(best_suffix):
+                break
+            opt = self.solve_meet_in_middle(states_from_solved[k], max_extra_steps=max_extra_steps)
+            if opt is not None and len(opt) < k:
+                best_split = k
+                best_suffix = opt
+                break
         prefix = pass1[: len(pass1) - best_split]
         return prefix + best_suffix
 
