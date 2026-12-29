@@ -1,5 +1,6 @@
 #===cube_symmetry.py===
 import numpy as np 
+import os
 
 from cube_core import (
     MAX_VEC_SENTINEL,
@@ -90,24 +91,27 @@ class KnownCubeDB:
         self.prefix = prefix
         avail = latest_known_level(prefix)
         self.depth = avail if max_depth is None else min(avail, max_depth)
-        self.level_lows: list[np.ndarray] = []
+        self.mmaps: list[np.ndarray] = []
         self.level_bounds: list[np.ndarray] = []
         self._load()
     def _load(self):
         rec_dtype = np.dtype([("low", "<u8"), ("high", "u1"), ("turn", "<u2"), ("pad", "u1", 2)])
         for lvl in range(self.depth):
             fn = level_filename(lvl, self.prefix)
-            raw = np.fromfile(fn, dtype=rec_dtype)
-            if lvl == 0 and len(raw) == 0:
-                self.level_lows.append(np.array([0], dtype=np.uint64))
-                bounds = np.ones(257, dtype=np.intp)
+            idx_fn = f"{self.prefix}cube_{lvl + 1}.idx"
+            if lvl == 0 and os.path.getsize(fn) == 0:
+                self.mmaps.append(np.zeros(1, dtype=rec_dtype))
+                bounds = np.ones(257, dtype=np.int64)
                 bounds[0] = 0
                 self.level_bounds.append(bounds)
             else:
-                lows = np.ascontiguousarray(raw["low"])
-                highs = raw["high"]
-                bounds = np.searchsorted(highs, np.arange(257, dtype=np.uint16))
-                self.level_lows.append(lows)
+                mm = np.memmap(fn, dtype=rec_dtype, mode="r")
+                if os.path.exists(idx_fn):
+                    bounds = np.fromfile(idx_fn, dtype=np.int64)
+                else:
+                    bounds = np.searchsorted(mm["high"], np.arange(257, dtype=np.uint16)).astype(np.int64)
+                    bounds.tofile(idx_fn)
+                self.mmaps.append(mm)
                 self.level_bounds.append(bounds)
     def _contains_in_level(self, lvl: int, kz: int) -> bool:
         hi = (kz >> 64) & 0xFF
@@ -116,9 +120,10 @@ class KnownCubeDB:
         s, e = int(bounds[hi]), int(bounds[hi + 1])
         if s >= e:
             return False
-        sub = self.level_lows[lvl][s:e]
+        sub = self.mmaps[lvl]["low"][s:e]
         idx = int(np.searchsorted(sub, lo))
         return idx < len(sub) and sub[idx] == lo
+
     def _contains_any_level(self, kz: int) -> bool:
         for lvl in range(self.depth):
             if self._contains_in_level(lvl, kz):
