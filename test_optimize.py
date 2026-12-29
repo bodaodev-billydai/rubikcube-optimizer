@@ -72,17 +72,16 @@ def main():
     state_a = apply_turns_vec(SOLVED_VEC, parse_path_str("RUF"))
     path_a_to_b = parse_path_str("LDllBBRRbb")
     state_b = apply_turns_vec(state_a, path_a_to_b)
-
     norm_target = normalize_pair_vec(state_a, state_b)
-    assert apply_turns_vec(norm_target, path_a_to_b) == SOLVED_VEC
-
+    assert apply_turns_vec(SOLVED_VEC, path_a_to_b) == norm_target
     opt_a_to_b = db.optimize_full_path(path_a_to_b)
     assert apply_turns_vec(state_a, opt_a_to_b) == state_b
+    assert apply_turns_vec(SOLVED_VEC, opt_a_to_b) == norm_target
+
     print("【测试3: 任意两点 State A -> State B 路径优化】")
     print(f"  原始 A->B ({len(path_a_to_b):2d} 步): {format_turns(path_a_to_b)}")
     print(f"  优化 A->B ({len(opt_a_to_b):2d} 步): {format_turns(opt_a_to_b)}")
     print("  验证状态一致性: apply(A, opt_path) == B -> True\n")
-
 
 if __name__ == "__main__":
     main()

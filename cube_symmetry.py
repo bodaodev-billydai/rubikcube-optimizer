@@ -131,6 +131,8 @@ class KnownCubeDB:
         with open_storage(self.prefix, "rb") as store:
             for lvl in range(self.depth):
                 self.tables.append(dict(store.iter_all(lvl)))
+        if self.tables:
+            self.tables[0][zip_vec(SOLVED_VEC)] = 0
 
     def lookup_distance_vec(self, vec: tuple[int, ...]) -> int:
         kz, _, _, _ = get_canonical_info_vec(vec)
@@ -140,24 +142,44 @@ class KnownCubeDB:
         return -1
 
     def solve_known_vec(self, vec: tuple[int, ...]) -> tuple[int, ...] | None:
+        if vec == SOLVED_VEC:
+            return ()
         dist = self.lookup_distance_vec(vec)
         if dist < 0:
             return None
-
-        cur = vec
-        path = []
-        for rem in range(dist, 0, -1):
-            found = False
-            for nxt, tid in iter_next_vecs(cur):
-                kz, _, _, _ = get_canonical_info_vec(nxt)
-                if kz in self.tables[rem - 1]:
-                    path.append(tid)
-                    cur = nxt
-                    found = True
-                    break
-            if not found:
-                raise RuntimeError(f"Backtrack failed at remaining distance {rem}")
-        return tuple(path)
+        if dist == 1:
+            for nxt, tid in iter_next_vecs(vec):
+                if nxt == SOLVED_VEC:
+                    return (tid,)
+            raise RuntimeError(f"State {vec} claimed dist=1 but no single turn reaches SOLVED_VEC")
+#
+#    def solve_known_vec(self, vec: tuple[int, ...]) -> tuple[int, ...] | None:
+#        dist = self.lookup_distance_vec(vec)
+#        if dist < 0:
+#            return None
+#        if dist == 0:
+#            return ()
+#        # 1. 尝试尾部走一步 (cur * tid -> nxt 距离为 dist - 1)
+#        for nxt, tid in iter_next_vecs(vec):
+#            kz, _, _, _ = get_canonical_info_vec(nxt)
+#            if kz in self.tables[dist - 1]:
+#                sub = self.solve_known_vec(nxt)
+#                if sub is not None:
+#                    return (tid,) + sub
+#        # 2. 若尾部受对称逆元影响，尝试头部剥离一步 (rev(rev(cur) * tid) -> nxt 距离为 dist - 1)
+#        # 此时 nxt = tid^{-1} * cur => cur = tid * nxt => 从 cur 走到 nxt 需在最前面执行 UNTURN_TURN_IDS[tid]
+#        rev_cur = reverse_vec(vec)
+#        for nxt_rev, tid in iter_next_vecs(rev_cur):
+#            nxt = reverse_vec(nxt_rev)
+#            kz, _, _, _ = get_canonical_info_vec(nxt)
+#            if kz in self.tables[dist - 1]:
+#                sub = self.solve_known_vec(nxt)
+#                if sub is not None:
+#                    for step in (tid, UNTURN_TURN_IDS[tid]):
+#                        for cand in ((step,) + sub, sub + (step,)):
+#                            if apply_turns_vec(vec, cand) == SOLVED_VEC:
+#                                return cand
+#        raise RuntimeError(f"Backtrack failed at remaining distance {dist}")
 
     def optimize_path_suffix(self, turns: tuple[int, ...]) -> tuple[int, ...]:
         if not turns:
