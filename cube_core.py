@@ -35,10 +35,20 @@ _TURN_FRONT3 = (((2, 5, 4, 3), (3, 2, 5, 4), (2, 1, 2, 1)), ((2, 10, 4, 11), (11
 _TURN_BOTTOM1 = (((4, 5, 6, 7), (5, 6, 7, 4), (0, 0, 0, 0)), ((4, 5, 6, 7), (5, 6, 7, 4), (0, 0, 0, 0)), ((5,), (5,), (0,)))
 _TURN_BOTTOM3 = (((4, 5, 6, 7), (7, 4, 5, 6), (0, 0, 0, 0)), ((4, 5, 6, 7), (7, 4, 5, 6), (0, 0, 0, 0)), ((5,), (5,), (0,)))
 
+_TURN_TOP2 = (((0, 1, 2, 3), (2, 3, 0, 1), (0, 0, 0, 0)), ((0, 1, 2, 3), (2, 3, 0, 1), (0, 0, 0, 0)), ((0,), (0,), (0,)))
+_TURN_LEFT2 = (((0, 3, 4, 7), (4, 7, 0, 3), (0, 0, 0, 0)), ((3, 11, 7, 8), (7, 8, 3, 11), (0, 0, 0, 0)), ((1,), (1,), (0,)))
+_TURN_REAR2 = (((0, 7, 6, 1), (6, 1, 0, 7), (0, 0, 0, 0)), ((0, 8, 6, 9), (6, 9, 0, 8), (0, 0, 0, 0)), ((2,), (2,), (0,)))
+_TURN_RIGHT2 = (((1, 6, 5, 2), (5, 2, 1, 6), (0, 0, 0, 0)), ((1, 9, 5, 10), (5, 10, 1, 9), (0, 1, 0, 1)), ((3,), (3,), (0,)))
+_TURN_FRONT2 = (((2, 5, 4, 3), (4, 3, 2, 5), (0, 0, 0, 0)), ((2, 10, 4, 11), (4, 11, 2, 10), (0, 0, 0, 0)), ((4,), (4,), (0,)))
+_TURN_BOTTOM2 = (((4, 5, 6, 7), (6, 7, 4, 5), (0, 0, 0, 0)), ((4, 5, 6, 7), (6, 7, 4, 5), (0, 0, 0, 0)), ((5,), (5,), (0,)))
+
+
 TURN_Q = (
     _TURN_TOP1, _TURN_TOP3, _TURN_LEFT1, _TURN_LEFT3, _TURN_REAR1, _TURN_REAR3,
     _TURN_RIGHT1, _TURN_RIGHT3, _TURN_FRONT1, _TURN_FRONT3, _TURN_BOTTOM1, _TURN_BOTTOM3,
+    _TURN_TOP2, _TURN_LEFT2, _TURN_REAR2, _TURN_RIGHT2, _TURN_FRONT2, _TURN_BOTTOM2,
 )
+UNTURN_TURN_IDS = (1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 12, 13, 14, 15, 16, 17)
 UNTURN_Q = (
     _TURN_TOP3, _TURN_TOP1, _TURN_LEFT3, _TURN_LEFT1, _TURN_REAR3, _TURN_REAR1,
     _TURN_RIGHT3, _TURN_RIGHT1, _TURN_FRONT3, _TURN_FRONT1, _TURN_BOTTOM3, _TURN_BOTTOM1,
@@ -53,13 +63,8 @@ for _idx, (_sn, _fn) in enumerate(zip(TURN_SHORT_NAMES, TURN_FULL_NAMES)):
     _NAME_TO_TURN_ID[_fn] = _idx
 
 
-def parse_path_str(path_str: str) -> tuple[int, ...]:
-    return tuple(_NAME_TO_TURN_ID[ch] for ch in path_str)
-
-
 def format_turns(turn_ids: tuple[int, ...]) -> str:
     return "".join(TURN_SHORT_NAMES[tid] for tid in turn_ids)
-
 
 def _build_turn_tables():
     sparse_tables = []
@@ -176,32 +181,29 @@ def _build_symmetry_luts():
             for pv in range(24):
                 ori, pos = divmod(pv, 8)
 
-
-TURN_Q = (
-    _TURN_TOP1, _TURN_TOP3, _TURN_LEFT1, _TURN_LEFT3, _TURN_REAR1, _TURN_REAR3,
-    _TURN_RIGHT1, _TURN_RIGHT3, _TURN_FRONT1, _TURN_FRONT3, _TURN_BOTTOM1, _TURN_BOTTOM3,
+TURN_SHORT_NAMES = ("U", "u", "L", "l", "B", "b", "R", "r", "F", "f", "D", "d", "U2", "L2", "B2", "R2", "F2", "D2")
+TURN_FULL_NAMES = (
+    "up", "up'", "left", "left'", "back", "back'", "right", "right'", "front", "front'", "down", "down'",
+    "up2", "left2", "back2", "right2", "front2", "down2",
 )
-UNTURN_Q = (
-    _TURN_TOP3, _TURN_TOP1, _TURN_LEFT3, _TURN_LEFT1, _TURN_REAR3, _TURN_REAR1,
-    _TURN_RIGHT3, _TURN_RIGHT1, _TURN_FRONT3, _TURN_FRONT1, _TURN_BOTTOM3, _TURN_BOTTOM1,
-)
-
-TURN_SHORT_NAMES = ("U", "u", "L", "l", "B", "b", "R", "r", "F", "f", "D", "d")
-TURN_FULL_NAMES = ("up", "up'", "left", "left'", "back", "back'", "right", "right'", "front", "front'", "down", "down'")
 
 _NAME_TO_TURN_ID = {}
+
 for _idx, (_sn, _fn) in enumerate(zip(TURN_SHORT_NAMES, TURN_FULL_NAMES)):
     _NAME_TO_TURN_ID[_sn] = _idx
     _NAME_TO_TURN_ID[_fn] = _idx
 
-
 def parse_path_str(path_str: str) -> tuple[int, ...]:
-    return tuple(_NAME_TO_TURN_ID[ch] for ch in path_str)
-
-
-def format_turns(turn_ids: tuple[int, ...]) -> str:
-    return "".join(TURN_SHORT_NAMES[tid] for tid in turn_ids)
-
+    res = []
+    i = 0
+    while i < len(path_str):
+        if i + 1 < len(path_str) and path_str[i + 1] == "2":
+            res.append(_NAME_TO_TURN_ID[path_str[i : i + 2]])
+            i += 2
+        else:
+            res.append(_NAME_TO_TURN_ID[path_str[i]])
+            i += 1
+    return tuple(res)
 
 # --- 预编译 18 种单步转动的纯查表矩阵: TURN_LUT[turn_id][slot_idx][val] -> new_val ---
 # 同时记录紧凑受影响槽位: TURN_SPARSE[turn_id] = tuple((dst_slot, src_slot, val_map_tuple), ...)
@@ -230,10 +232,8 @@ def turn_vec(vec: tuple[int, ...], turn_id: int) -> tuple[int, ...]:
         lst[dst] = vmap[vec[src]]
     return tuple(lst)
 
-
 def unturn_vec(vec: tuple[int, ...], turn_id: int) -> tuple[int, ...]:
-    return turn_vec(vec, turn_id ^ 1)
-
+    return turn_vec(vec, UNTURN_TURN_IDS[turn_id])
 
 def apply_turns_vec(vec: tuple[int, ...], turn_ids) -> tuple[int, ...]:
     for tid in turn_ids:
@@ -269,9 +269,10 @@ def normalize_pair_vec(vec_a: tuple[int, ...], vec_b: tuple[int, ...]) -> tuple[
 
 
 # --- 对称变换映射与 48 对称查表矩阵 (24旋转 × 2镜像) ---
-MIRROR_X_TURNS = (1, 0, 7, 6, 5, 4, 3, 2, 9, 8, 11, 10)
-REVERSE_TURNS = (1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10)
+MIRROR_X_TURNS = (1, 0, 7, 6, 5, 4, 3, 2, 9, 8, 11, 10, 12, 15, 14, 13, 16, 17)
+REVERSE_TURNS = (1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 12, 13, 14, 15, 16, 17)
 REVERSE_ROLL_IDS = (0, 3, 2, 1, 12, 23, 6, 17, 8, 9, 10, 11, 4, 19, 14, 21, 20, 7, 18, 13, 16, 15, 22, 5)
+
 
 _MIRROR_X_MAPPING = (
     (1, 0, 3, 2, 5, 4, 7, 6),
@@ -307,6 +308,7 @@ ROLL_MAPPINGS = (
 
 ROLL_TURNS = tuple(
     tuple(c * 2 + offset for c in mapping[2][0] for offset in (0, 1))
+    + tuple(12 + c for c in mapping[2][0])
     for mapping in ROLL_MAPPINGS
 )
 

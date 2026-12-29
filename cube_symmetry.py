@@ -12,6 +12,7 @@ from cube_core import (
     ROLL_TURNS,
     SOLVED_VEC,
     TURN_Q,
+    UNTURN_TURN_IDS,
     from_flat,
     mirror_x_vec,
     reverse_vec,
@@ -29,7 +30,6 @@ from cube_codec import (
     zip_vec,
 )
 
-
 def get_canonical_info_vec(vec: tuple[int, ...]) -> tuple[int, int, bool, bool]:
     eigen_vec = MAX_VEC_SENTINEL
     best_params = (0, False, False)
@@ -45,28 +45,28 @@ def get_canonical_info_vec(vec: tuple[int, ...]) -> tuple[int, int, bool, bool]:
     return (zip_vec(eigen_vec), *best_params)
 
 
-def get_canonical_with_turns(zipped: int, bound_turns: int) -> tuple[int, int]:
-    base_vec = unzip_vec(zipped)
-    t_first, t_last = unbind_turns(bound_turns)
-    eigen_vec = MAX_VEC_SENTINEL
-    eigen_turns = bound_turns
-
-    cur_vec = base_vec
-    for _ in range(2):
-        f_turn, l_turn = t_first, t_last
-        for _ in range(2):
-            for rid in range(24):
-                rolled = roll_vec(cur_vec, rid)
-                if rolled < eigen_vec:
-                    eigen_vec = rolled
-                    eigen_turns = bind_turns(ROLL_TURNS[rid][f_turn], ROLL_TURNS[rid][l_turn])
-            cur_vec = reverse_vec(cur_vec)
-            f_turn, l_turn = REVERSE_TURNS[l_turn], REVERSE_TURNS[f_turn]
-
-        cur_vec = mirror_x_vec(base_vec)
-        t_first, t_last = MIRROR_X_TURNS[t_first], MIRROR_X_TURNS[t_last]
-
-    return zip_vec(eigen_vec), eigen_turns
+#def get_canonical_with_turns(zipped: int, bound_turns: int) -> tuple[int, int]:
+#    base_vec = unzip_vec(zipped)
+#    t_first, t_last = unbind_turns(bound_turns)
+#    eigen_vec = MAX_VEC_SENTINEL
+#    eigen_turns = bound_turns
+#
+#    cur_vec = base_vec
+#    for _ in range(2):
+#        f_turn, l_turn = t_first, t_last
+#        for _ in range(2):
+#            for rid in range(24):
+#                rolled = roll_vec(cur_vec, rid)
+#                if rolled < eigen_vec:
+#                    eigen_vec = rolled
+#                    eigen_turns = bind_turns(ROLL_TURNS[rid][f_turn], ROLL_TURNS[rid][l_turn])
+#            cur_vec = reverse_vec(cur_vec)
+#            f_turn, l_turn = REVERSE_TURNS[l_turn], REVERSE_TURNS[f_turn]
+#
+#        cur_vec = mirror_x_vec(base_vec)
+#        t_first, t_last = MIRROR_X_TURNS[t_first], MIRROR_X_TURNS[t_last]
+#
+#    return zip_vec(eigen_vec), eigen_turns
 
 
 def recover_vec_from_canonical(eigen_vec: tuple[int, ...], rid: int, is_reverse: bool, is_mirror: bool) -> tuple[int, ...]:
@@ -87,10 +87,34 @@ def recover_from_canonical(eigen_cube: tuple, rid: int, is_reverse: bool, is_mir
 
 
 def iter_next_vecs(vec: tuple[int, ...], last_turn: int = -1):
+    last_face = (last_turn // 2) if last_turn < 12 else (last_turn - 12)
     for tid in range(len(TURN_Q)):
-        if last_turn >= 0 and (tid ^ 1) == last_turn:
-            continue
+        if last_turn >= 0:
+            cur_face = (tid // 2) if tid < 12 else (tid - 12)
+            # 同一面连续转动在 18 操作 HTM 下直接剪枝（如 U 接 U、U 接 u、U 接 U2 全部冗余）
+            if cur_face == last_face:
+                continue
         yield turn_vec(vec, tid), tid
+
+def get_canonical_with_turns_vec(base_vec: tuple[int, ...], bound_turns: int) -> tuple[int, int]:
+    t_first, t_last = unbind_turns(bound_turns)
+    eigen_vec = MAX_VEC_SENTINEL
+    eigen_turns = bound_turns
+    cur_vec = base_vec
+    for _ in range(2):
+        f_turn, l_turn = t_first, t_last
+        for _ in range(2):
+            for rid in range(24):
+                rolled = roll_vec(cur_vec, rid)
+                if rolled < eigen_vec:
+                    eigen_vec = rolled
+                    eigen_turns = bind_turns(ROLL_TURNS[rid][f_turn], ROLL_TURNS[rid][l_turn])
+            cur_vec = reverse_vec(cur_vec)
+            f_turn, l_turn = REVERSE_TURNS[l_turn], REVERSE_TURNS[f_turn]
+        cur_vec = mirror_x_vec(base_vec)
+        t_first, t_last = MIRROR_X_TURNS[t_first], MIRROR_X_TURNS[t_last]
+    return zip_vec(eigen_vec), eigen_turns
+
 
 
 class KnownCubeDB:
@@ -175,7 +199,7 @@ class KnownCubeDB:
                         continue
                     solve_opt = self.solve_known_vec(state)
                     if solve_opt is not None and len(solve_opt) < sub_len:
-                        forward_opt = [t ^ 1 for t in reversed(solve_opt)]
+                        forward_opt = [UNTURN_TURN_IDS[t] for t in reversed(solve_opt)]
                         cur_turns[i : j + 1] = forward_opt
                         changed = True
                         break

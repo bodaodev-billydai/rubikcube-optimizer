@@ -96,13 +96,11 @@ def unzip_cube(zipped: int) -> tuple:
     vec = unzip_vec(zipped)
     return (vec[:8], vec[8:])
 
-
 def bind_turns(first_turn: int, last_turn: int) -> int:
-    return (first_turn << 4) | (last_turn & 0x0F)
-
+    return first_turn * 18 + last_turn
 
 def unbind_turns(bound: int) -> tuple[int, int]:
-    return divmod(bound, 16)
+    return divmod(bound, 18)
 
 
 def level_filename(level: int, prefix: str = "fin_") -> str:
@@ -151,13 +149,13 @@ class LevelStorage:
         f = self._get_file(level)
         f.seek(index * RECORD_STRIDE, 0)
         zipped = int.from_bytes(f.read(ZIP_MODE), "little")
-        turn_byte = int.from_bytes(f.read(1), "little")
-        return zipped, turn_byte
+        turn_val = int.from_bytes(f.read(2), "little")
+        return zipped, turn_val
 
     def iter_all(self, level: int):
         f = self._get_file(level)
         f.seek(0, 0)
-        pad = RECORD_STRIDE - ZIP_MODE - 1
+        pad = RECORD_STRIDE - ZIP_MODE - 2
         while True:
             raw_state = f.read(ZIP_MODE)
             if not raw_state or len(raw_state) < ZIP_MODE:
@@ -165,17 +163,17 @@ class LevelStorage:
             zipped = int.from_bytes(raw_state, "little")
             if zipped == 0 and level > 0:
                 break
-            turn_byte = int.from_bytes(f.read(1), "little")
+            turn_val = int.from_bytes(f.read(2), "little")
             if pad > 0:
                 f.read(pad)
-            yield zipped, turn_byte
+            yield zipped, turn_val
 
-    def set(self, level: int, index: int, zipped: int, turn_byte: int):
+    def set(self, level: int, index: int, zipped: int, turn_val: int):
         f = self._get_file(level)
         f.seek(index * RECORD_STRIDE, 0)
         f.write(zipped.to_bytes(ZIP_MODE, "little"))
-        f.write(turn_byte.to_bytes(1, "little"))
-        pad = RECORD_STRIDE - ZIP_MODE - 1
+        f.write(turn_val.to_bytes(2, "little"))
+        pad = RECORD_STRIDE - ZIP_MODE - 2
         if pad > 0:
             f.write(b"\x00" * pad)
 
