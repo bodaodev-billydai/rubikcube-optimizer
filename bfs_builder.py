@@ -105,4 +105,4 @@ def run_build(target_level: int = 6, fin_prefix: str = "fin_", raw_prefix: str =
         build_next_level(lvl, fin_prefix=fin_prefix, raw_prefix=raw_prefix)
 
 if __name__ == "__main__":
-    run_build(target_level=6)
+    run_build(target_level=8)

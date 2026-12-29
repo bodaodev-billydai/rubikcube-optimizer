@@ -1,3 +1,4 @@
+#===cube_symmetry.py===
 from cube_core import (
     MAX_VEC_SENTINEL,
     MIRROR_X_TURNS,
@@ -24,6 +25,11 @@ from cube_codec import (
     unzip_vec,
     zip_vec,
 )
+
+from cube_numpy_fast import(
+    batch_canonical_keys_np,
+)
+
 def get_canonical_info_vec(vec: tuple[int, ...]) -> tuple[int, int, bool, bool]:
     eigen_vec = MAX_VEC_SENTINEL
     best_params = (0, False, False)
@@ -170,4 +176,54 @@ class KnownCubeDB:
     def optimize_full_path(self, turns: tuple[int, ...]) -> tuple[int, ...]:
         pass1 = self.optimize_window_pass(turns)
         return self.optimize_path_suffix(pass1)
+
+    def solve_meet_in_middle(self, vec: tuple[int, ...], max_extra_steps: int = 6) -> tuple[int, ...] | None:
+        direct = self.solve_known_vec(vec)
+        if direct is not None:
+            return direct
+        max_known = self.depth - 1
+        all_known_keys = set().union(*self.tables)
+        for extra_depth in range(1, max_extra_steps + 1):
+            frontier = [(vec, (), -1)]
+            for step in range(extra_depth):
+                next_frontier = []
+                for cur_v, path_so_far, last_t in frontier:
+                    for nxt_v, tid in iter_next_vecs(cur_v, last_t):
+                        next_frontier.append((nxt_v, path_so_far + (tid,), tid))
+                frontier = next_frontier
+                if not frontier:
+                    break
+                # 仅在最后一层（或中间层顺带检测）用 NumPy 批量计算代表元 Key
+                if step == extra_depth - 1:
+                    for b_start in range(0, len(frontier), 4096):
+                        chunk = frontier[b_start : b_start + 4096]
+                        keys = batch_canonical_keys_np([item[0] for item in chunk])
+                        for (mid_v, prefix_path, _), kz in zip(chunk, keys):
+                            if kz in all_known_keys:
+                                suffix_path = self.solve_known_vec(mid_v)
+                                if suffix_path is not None:
+                                    full_path = prefix_path + suffix_path
+                                    if apply_turns_vec(vec, full_path) == SOLVED_VEC:
+                                        return full_path
+        return None
+        
+    def optimize_full_path_mitm(self, turns: tuple[int, ...], max_extra_steps: int = 4) -> tuple[int, ...]:
+        pass1 = self.optimize_window_pass(turns)
+        if not pass1:
+            return pass1
+        states_from_solved = [SOLVED_VEC]
+        cur = SOLVED_VEC
+        for tid in reversed(pass1):
+            cur = unturn_vec(cur, tid)
+            states_from_solved.append(cur)
+        max_reach = (self.depth - 1) + max_extra_steps
+        best_split = 0
+        best_suffix = ()
+        for k in range(1, min(len(states_from_solved), max_reach + 1)):
+            opt = self.solve_meet_in_middle(states_from_solved[k], max_extra_steps=max_extra_steps)
+            if opt is not None:
+                best_split = k
+                best_suffix = opt
+        prefix = pass1[: len(pass1) - best_split]
+        return prefix + best_suffix
 

@@ -1,3 +1,4 @@
+#===cube_numpy_fast.py===
 import numpy as np
 from cube_core import (
     MIRROR_X_LUT,
@@ -78,3 +79,22 @@ def batch_canonical_with_turns_np(vecs: list[tuple[int, ...]], first_turns: list
         t = bind_turns(int(mapped_f[i]), int(mapped_l[i]))
         results.append((z, t))
     return results
+
+def batch_canonical_keys_np(vecs: list[tuple[int, ...]]) -> list[int]:
+    b = len(vecs)
+    if b == 0:
+        return []
+    rev_vecs = [reverse_vec(v) for v in vecs]
+    pair_arr = np.empty((b, 2, 20), dtype=np.uint8)
+    pair_arr[:, 0, :] = vecs
+    pair_arr[:, 1, :] = rev_vecs
+    gathered = pair_arr[:, :, _SYM_SRC]
+    all96 = _SYM_VMAP[_SYM_GRID[None, None, :, :], _SLOT_GRID[None, None, :, :], gathered].reshape(b, 96, 20)
+    best_mask = np.ones((b, 96), dtype=bool)
+    for col in range(20):
+        col_vals = np.where(best_mask, all96[:, :, col], 255)
+        min_vals = col_vals.min(axis=1, keepdims=True)
+        best_mask &= (col_vals == min_vals)
+    best_idx = best_mask.argmax(axis=1)
+    best_vecs = all96[np.arange(b, dtype=np.intp), best_idx]
+    return [zip_vec(tuple(int(x) for x in best_vecs[i])) for i in range(b)]
