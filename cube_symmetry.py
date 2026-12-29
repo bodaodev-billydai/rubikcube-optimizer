@@ -1,123 +1,100 @@
 #===cube_symmetry.py===
 """
 cube_symmetry.py
-96倍群对称归约（24整体旋转 × 2镜像 × 2路径逆转）、精确逆向还原，以及基于已知深度库的查表优化引擎。
+96倍群对称归约（全扁平 20 维向量查表加速版）、逆向还原及全路径滑动窗口优化引擎。
 """
 
 from cube_core import (
-    MAX_CUBE_SENTINEL,
+    MAX_VEC_SENTINEL,
     MIRROR_X_TURNS,
     REVERSE_ROLL_IDS,
     REVERSE_TURNS,
     ROLL_TURNS,
-    SOLVED_CUBE,
+    SOLVED_VEC,
     TURN_Q,
-    TURNED1_Q,
-    apply_turns,
-    joint,
-    mirror_x,
-    normalize_pair,
-    reverse_cube,
-    roll_cube,
-    turn_cube,
-    unturn_cube,
+    from_flat,
+    mirror_x_vec,
+    reverse_vec,
+    roll_vec,
+    to_flat,
+    turn_vec,
+    unturn_vec,
 )
 from cube_codec import (
     bind_turns,
     latest_known_level,
     open_storage,
     unbind_turns,
-    unzip_cube,
-    zip_cube,
+    unzip_vec,
+    zip_vec,
 )
 
 
-def get_canonical_info(cube: tuple) -> tuple[int, int, bool, bool]:
-    """
-    计算魔方状态在 96 个等价态中的字典序最小代表元。
-    返回: (zipped_eigen_cube, roll_id, is_reverse, is_mirror)
-    """
-    eigen_cube = MAX_CUBE_SENTINEL
+def get_canonical_info_vec(vec: tuple[int, ...]) -> tuple[int, int, bool, bool]:
+    eigen_vec = MAX_VEC_SENTINEL
     best_params = (0, False, False)
 
-    for is_rev, rev_cube in ((False, cube), (True, reverse_cube(cube))):
-        for is_mir, mir_cube in ((False, rev_cube), (True, mirror_x(rev_cube))):
+    for is_rev, rev_vec in ((False, vec), (True, reverse_vec(vec))):
+        for is_mir, mir_vec in ((False, rev_vec), (True, mirror_x_vec(rev_vec))):
             for rid in range(24):
-                rolled = roll_cube(mir_cube, rid)
-                if rolled < eigen_cube:
-                    eigen_cube = rolled
+                rolled = roll_vec(mir_vec, rid)
+                if rolled < eigen_vec:
+                    eigen_vec = rolled
                     best_params = (rid, is_rev, is_mir)
 
-    return (zip_cube(eigen_cube), *best_params)
+    return (zip_vec(eigen_vec), *best_params)
 
 
 def get_canonical_with_turns(zipped: int, bound_turns: int) -> tuple[int, int]:
-    """同时对压缩状态及其首尾操作做 96 倍等价归约。"""
-    base_cube = unzip_cube(zipped)
+    base_vec = unzip_vec(zipped)
     t_first, t_last = unbind_turns(bound_turns)
-    eigen_cube = MAX_CUBE_SENTINEL
+    eigen_vec = MAX_VEC_SENTINEL
     eigen_turns = bound_turns
 
-    cur_cube = base_cube
-    for is_mir in range(2):
+    cur_vec = base_vec
+    for _ in range(2):
         f_turn, l_turn = t_first, t_last
-        for is_rev in range(2):
+        for _ in range(2):
             for rid in range(24):
-                rolled = roll_cube(cur_cube, rid)
-                if rolled < eigen_cube:
-                    eigen_cube = rolled
+                rolled = roll_vec(cur_vec, rid)
+                if rolled < eigen_vec:
+                    eigen_vec = rolled
                     eigen_turns = bind_turns(ROLL_TURNS[rid][f_turn], ROLL_TURNS[rid][l_turn])
-            cur_cube = reverse_cube(cur_cube)
+            cur_vec = reverse_vec(cur_vec)
             f_turn, l_turn = REVERSE_TURNS[l_turn], REVERSE_TURNS[f_turn]
 
-        cur_cube = mirror_x(base_cube)
+        cur_vec = mirror_x_vec(base_vec)
         t_first, t_last = MIRROR_X_TURNS[t_first], MIRROR_X_TURNS[t_last]
 
-    return zip_cube(eigen_cube), eigen_turns
+    return zip_vec(eigen_vec), eigen_turns
 
 
-def recover_from_canonical(eigen_cube: tuple, rid: int, is_reverse: bool, is_mirror: bool) -> tuple:
-    """将标准代表元按逆变换参数还原回原始状态（与 sample21 严格一致）。"""
-    c = roll_cube(eigen_cube, REVERSE_ROLL_IDS[rid])
+def recover_vec_from_canonical(eigen_vec: tuple[int, ...], rid: int, is_reverse: bool, is_mirror: bool) -> tuple[int, ...]:
+    c = roll_vec(eigen_vec, REVERSE_ROLL_IDS[rid])
     if is_mirror:
-        c = mirror_x(c)
+        c = mirror_x_vec(c)
     if is_reverse:
-        c = reverse_cube(c)
+        c = reverse_vec(c)
     return c
 
 
-def map_turns_to_canonical(turns: tuple[int, ...], rid: int, is_reverse: bool, is_mirror: bool) -> tuple[int, ...]:
-    """将原始操作序列映射为代表元坐标系下的操作序列。"""
-    seq = list(turns)
-    if is_reverse:
-        seq = [t ^ 1 for t in reversed(seq)]
-    if is_mirror:
-        seq = [MIRROR_X_TURNS[t] for t in seq]
-    seq = [ROLL_TURNS[rid][t] for t in seq]
-    return tuple(seq)
+def get_canonical_info(cube: tuple) -> tuple[int, int, bool, bool]:
+    return get_canonical_info_vec(to_flat(cube))
 
 
-def unmap_turns_from_canonical(canon_turns: tuple[int, ...], rid: int, is_reverse: bool, is_mirror: bool) -> tuple[int, ...]:
-    """将代表元坐标系下的最优解序列还原回原始魔方坐标系。"""
-    inv_rid = REVERSE_ROLL_IDS[rid]
-    seq = [ROLL_TURNS[inv_rid][t] for t in canon_turns]
-    if is_mirror:
-        seq = [MIRROR_X_TURNS[t] for t in seq]
-    if is_reverse:
-        seq = [t ^ 1 for t in reversed(seq)]
-    return tuple(seq)
+def recover_from_canonical(eigen_cube: tuple, rid: int, is_reverse: bool, is_mirror: bool) -> tuple:
+    return from_flat(recover_vec_from_canonical(to_flat(eigen_cube), rid, is_reverse, is_mirror))
 
 
-def iter_next_cubes(cube: tuple, last_turn: int = -1):
-    """遍历所有单步后继状态（自动跳过与上一步直接抵消的逆操作）。"""
+def iter_next_vecs(vec: tuple[int, ...], last_turn: int = -1):
     for tid in range(len(TURN_Q)):
         if last_turn >= 0 and (tid ^ 1) == last_turn:
             continue
-        yield turn_cube(cube, tid), tid
+        yield turn_vec(vec, tid), tid
 
 
 class KnownCubeDB:
-    """加载已生成的各层代表元库，用于最短距离查询与局部路径后缀优化。"""
+    """加载已生成的各层代表元库，用于最短距离查询、滑动窗口优化及后缀最优压缩。"""
 
     def __init__(self, prefix: str = "fin_", max_depth: int | None = None):
         self.prefix = prefix
@@ -131,28 +108,24 @@ class KnownCubeDB:
             for lvl in range(self.depth):
                 self.tables.append(dict(store.iter_all(lvl)))
 
-    def lookup_distance(self, cube: tuple) -> int:
-        """查询状态到复原态的最短步数；若超出已知库深度则返回 -1。"""
-        kz, _, _, _ = get_canonical_info(cube)
+    def lookup_distance_vec(self, vec: tuple[int, ...]) -> int:
+        kz, _, _, _ = get_canonical_info_vec(vec)
         for lvl, table in enumerate(self.tables):
             if kz in table:
                 return lvl
         return -1
 
-    def solve_known(self, cube: tuple) -> tuple[int, ...] | None:
-        """
-        若状态在已知深度库内，利用层级递减回溯出绝对最短路径（无需依赖复杂首尾指针歧义）。
-        """
-        dist = self.lookup_distance(cube)
+    def solve_known_vec(self, vec: tuple[int, ...]) -> tuple[int, ...] | None:
+        dist = self.lookup_distance_vec(vec)
         if dist < 0:
             return None
 
-        cur = cube
+        cur = vec
         path = []
         for rem in range(dist, 0, -1):
             found = False
-            for nxt, tid in iter_next_cubes(cur):
-                kz, _, _, _ = get_canonical_info(nxt)
+            for nxt, tid in iter_next_vecs(cur):
+                kz, _, _, _ = get_canonical_info_vec(nxt)
                 if kz in self.tables[rem - 1]:
                     path.append(tid)
                     cur = nxt
@@ -163,37 +136,53 @@ class KnownCubeDB:
         return tuple(path)
 
     def optimize_path_suffix(self, turns: tuple[int, ...]) -> tuple[int, ...]:
-        """
-        利用“固定端点为复原态的最优子结构性质”优化任意长路径的尾部：
-        从复原态向前回溯，找到仍在已知深度库内的最远节点，用其绝对最短路径替换整段后缀。
-        """
         if not turns:
             return turns
 
-        # 逆向模拟，记录每一步对应的距离复原态状态
-        states_from_solved = [SOLVED_CUBE]
-        cur = SOLVED_CUBE
+        states_from_solved = [SOLVED_VEC]
+        cur = SOLVED_VEC
         for tid in reversed(turns):
-            cur = unturn_cube(cur, tid)
+            cur = unturn_vec(cur, tid)
             states_from_solved.append(cur)
 
-        # 找到最后一个落在已知库内的状态（离起点最近的可优化点）
         best_split = 0
         best_suffix = ()
         for k in range(1, len(states_from_solved)):
-            opt = self.solve_known(states_from_solved[k])
+            opt = self.solve_known_vec(states_from_solved[k])
             if opt is not None:
                 best_split = k
                 best_suffix = opt
             elif k > self.depth:
-                # 距离复原态超过已知深度后不可能再命中
                 break
 
         prefix = turns[: len(turns) - best_split]
         return prefix + best_suffix
 
-    def optimize_pair_path(self, state_a: tuple, state_b: tuple, path_a_to_b: tuple[int, ...]) -> tuple[int, ...]:
-        """优化任意两状态 A -> B 之间的路径（通过左平移归一到复原态后优化）。"""
-        # 验证路径合法性后直接对其后缀做复原态对齐优化
-        assert apply_turns(state_a, path_a_to_b) == state_b, "Invalid path between state_a and state_b"
-        return self.optimize_path_suffix(path_a_to_b)
+    def optimize_window_pass(self, turns: tuple[int, ...]) -> tuple[int, ...]:
+        cur_turns = list(turns)
+        changed = True
+        max_win = (self.depth - 1) * 2
+        while changed:
+            changed = False
+            n = len(cur_turns)
+            for i in range(n):
+                state = SOLVED_VEC
+                limit = min(n, i + max_win)
+                for j in range(i, limit):
+                    state = turn_vec(state, cur_turns[j])
+                    sub_len = j - i + 1
+                    if sub_len <= 1:
+                        continue
+                    solve_opt = self.solve_known_vec(state)
+                    if solve_opt is not None and len(solve_opt) < sub_len:
+                        forward_opt = [t ^ 1 for t in reversed(solve_opt)]
+                        cur_turns[i : j + 1] = forward_opt
+                        changed = True
+                        break
+                if changed:
+                    break
+        return tuple(cur_turns)
+
+    def optimize_full_path(self, turns: tuple[int, ...]) -> tuple[int, ...]:
+        pass1 = self.optimize_window_pass(turns)
+        return self.optimize_path_suffix(pass1)
