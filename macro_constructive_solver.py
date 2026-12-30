@@ -2,6 +2,7 @@
 import os
 import random
 import time
+import json
 import numpy as np
 from cube_core import (
     ROLL_TURNS,
@@ -105,7 +106,16 @@ class MachineCornerFirstSolver:
             arr = np.load(fn)
             _, proj = project_vecs_np(arr, "corner_full")
             self.cfull_tables.append(np.unique(pack_proj_keys(proj)))
-        self.edge_perms, self.edge_flips = _build_machine_edge_macros(self.rewriter)
+        cache_fn = "edge_macros_cache.json"
+        if os.path.exists(cache_fn):
+            with open(cache_fn, "r", encoding="utf-8") as cf:
+                cdata = json.load(cf)
+            self.edge_perms = [tuple(x) for x in cdata["perms"]]
+            self.edge_flips = [tuple(x) for x in cdata["flips"]]
+        else:
+            self.edge_perms, self.edge_flips = _build_machine_edge_macros(self.rewriter)
+            with open(cache_fn, "w", encoding="utf-8") as cf:
+                json.dump({"perms": self.edge_perms, "flips": self.edge_flips}, cf)
         self.init_ms = (time.perf_counter() - t0) * 1000
     def _cfull_dist(self, vec: tuple[int, ...]) -> int:
         _, proj = project_vecs_np(np.array([vec], dtype=np.uint8), "corner_full")

@@ -102,7 +102,7 @@ def explore_subspace(mode: str, save_dir: str = "subspace_db", max_levels: int =
             break
         new_canon_list = []
         new_keys_list = []
-        batch_size = 32768
+        batch_size = 8192
         for start in range(0, num_parents, batch_size):
             p_chunk = curr_vecs[start : start + batch_size]
             exp_arr = _expand_18_np(p_chunk)

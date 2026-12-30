@@ -1,13 +1,13 @@
 __pycache__/
 *.py[cod]
 *$py.class
-*.bloom
 *.dat
 *.idx
+*.bloom
 *.partial
 *.next
 raw_*
+subspace_db/
 checkpoint.txt
 .vscode/
 .idea/
-subspace_db/

@@ -156,7 +156,37 @@ def animate_optimization_comparison(
     plt.show()
     return anim
 
+def solve_and_render_arbitrary(scramble_str: str, interval_ms: int = 220):
+    """对任意给定的打乱序列自动求解、压榨冗余，并弹出左右 3D 双魔方同步还原对比动画。"""
+    from macro_constructive_solver import MachineCornerFirstSolver, fast_optimize_9
+    from window9_optimizer import LadderWindowOptimizer
+
+    scramble_turns = parse_path_str(scramble_str)
+    scrambled_state = apply_turns_vec(SOLVED_VEC, scramble_turns)
+
+    print(f"\n正在求解任意打乱状态: {format_turns(scramble_turns)} ({len(scramble_turns)} 步)...")
+    solver = MachineCornerFirstSolver()
+    optimizer = LadderWindowOptimizer()
+
+    raw_sol = solver.solve_raw(scrambled_state)
+    opt_sol = fast_optimize_9(optimizer, raw_sol)
+    assert apply_turns_vec(scrambled_state, opt_sol) == SOLVED_VEC, "3D演示还原路径校验失败！"
+
+    print(f"  保底构造解: {len(raw_sol)} 步 -> 滑动窗口压缩后: {len(opt_sol)} 步 (省 {len(raw_sol) - len(opt_sol)} 步) {format_turns(opt_sol)}")
+    print("  正在启动 3D 双屏同步还原动画 (左侧: 原始构造解 | 右侧: 压缩优化解)...")
+    animate_optimization_comparison(
+        f"任意打乱自动复原演示 (打乱: {format_turns(scramble_turns)})",
+        raw_sol,
+        opt_sol,
+        interval_ms=interval_ms,
+    )
+
 if __name__ == "__main__":
+    # 直接传入任意 20~25 步深度随机打乱进行全自动求解 + 3D 双屏还原动画演示
+    demo_scramble = "dRFR2B2F2R2L2D2ufDB2lB2F2B2L2R2LFR2dlR"
+    solve_and_render_arbitrary(demo_scramble, interval_ms=200)
+
+if __name__ == "__main__" and False:
     from hybrid_optimizer import HybridPathOptimizer
     optimizer = HybridPathOptimizer()
     demo_cases = [
