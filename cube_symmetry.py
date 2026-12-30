@@ -135,6 +135,7 @@ class KnownCubeDB:
             if self._contains_in_level(lvl, kz):
                 return lvl
         return -1
+
     def solve_known_vec(self, vec: tuple[int, ...]) -> tuple[int, ...] | None:
         if vec == SOLVED_VEC:
             return ()
@@ -146,24 +147,30 @@ class KnownCubeDB:
                 if nxt == SOLVED_VEC:
                     return (tid,)
             raise RuntimeError(f"State {vec} claimed dist=1 but no single turn reaches SOLVED_VEC")
-        for nxt, tid in iter_next_vecs(vec):
-            kz, _, _, _ = get_canonical_info_vec(nxt)
-            if self._contains_in_level(dist - 1, kz):
-                sub = self.solve_known_vec(nxt)
-                if sub is not None:
-                    return (tid,) + sub
+        # 1. 批量矩阵计算所有单步后继的 96 倍代表元 Key（一次性算完，告别纯Python逐条循环）
+        neighbors = list(iter_next_vecs(vec))
+        if neighbors:
+            n_keys = batch_canonical_keys_np([item[0] for item in neighbors])
+            for (nxt, tid), kz in zip(neighbors, n_keys):
+                if self._contains_in_level(dist - 1, kz):
+                    sub = self.solve_known_vec(nxt)
+                    if sub is not None:
+                        return (tid,) + sub
+        # 2. 若尾部受对称逆元折叠，批量计算头部剥离后继
         rev_cur = reverse_vec(vec)
-        for nxt_rev, tid in iter_next_vecs(rev_cur):
-            nxt = reverse_vec(nxt_rev)
-            kz, _, _, _ = get_canonical_info_vec(nxt)
-            if self._contains_in_level(dist - 1, kz):
-                sub = self.solve_known_vec(nxt)
-                if sub is not None:
-                    for step in (tid, UNTURN_TURN_IDS[tid]):
-                        for cand in ((step,) + sub, sub + (step,)):
-                            if apply_turns_vec(vec, cand) == SOLVED_VEC:
-                                return cand
+        rev_neighbors = [(reverse_vec(nr), tid) for nr, tid in iter_next_vecs(rev_cur)]
+        if rev_neighbors:
+            rn_keys = batch_canonical_keys_np([item[0] for item in rev_neighbors])
+            for (nxt, tid), kz in zip(rev_neighbors, rn_keys):
+                if self._contains_in_level(dist - 1, kz):
+                    sub = self.solve_known_vec(nxt)
+                    if sub is not None:
+                        for step in (tid, UNTURN_TURN_IDS[tid]):
+                            for cand in ((step,) + sub, sub + (step,)):
+                                if apply_turns_vec(vec, cand) == SOLVED_VEC:
+                                    return cand
         raise RuntimeError(f"Backtrack failed at remaining distance {dist}")
+
     def optimize_path_suffix(self, turns: tuple[int, ...]) -> tuple[int, ...]:
         if not turns:
             return turns

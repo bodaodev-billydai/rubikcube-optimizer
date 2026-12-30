@@ -65,22 +65,42 @@ def explore_subspace(mode: str, save_dir: str = "subspace_db", max_levels: int =
     os.makedirs(save_dir, exist_ok=True)
     t_total = time.perf_counter()
     print(f"============================================================")
-    print(f"开始探索子空间全集: [{mode}] (48倍空间对称归一化 + 全矩阵加速)")
+    print(f"开始探索子空间全集: [{mode}] (批内即时剪枝 + 断点续算)")
     print(f"============================================================")
-    init_arr = np.array([SOLVED_VEC], dtype=np.uint8)
-    canon_vecs, canon_proj = project_vecs_np(init_arr, mode)
-    init_key = pack_proj_keys(canon_proj)
-    visited_keys = init_key.copy()
-    curr_vecs = canon_vecs
-    level_counts = [1]
-    np.save(os.path.join(save_dir, f"{mode}_lvl_00.npy"), curr_vecs)
-    for lvl in range(1, max_levels + 1):
+    visited_list = []
+    level_counts = []
+    start_lvl = 0
+    curr_vecs = None
+    # 检查是否已有保存的历史层文件，自动恢复断点
+    for lvl in range(max_levels + 1):
+        fn = os.path.join(save_dir, f"{mode}_lvl_{lvl:02d}.npy")
+        if os.path.exists(fn):
+            arr = np.load(fn)
+            _, proj = project_vecs_np(arr, mode)
+            visited_list.append(pack_proj_keys(proj))
+            level_counts.append(len(arr))
+            curr_vecs = arr
+            start_lvl = lvl + 1
+        else:
+            break
+    if start_lvl == 0:
+        init_arr = np.array([SOLVED_VEC], dtype=np.uint8)
+        canon_vecs, canon_proj = project_vecs_np(init_arr, mode)
+        visited_keys = pack_proj_keys(canon_proj)
+        curr_vecs = canon_vecs
+        level_counts = [1]
+        np.save(os.path.join(save_dir, f"{mode}_lvl_00.npy"), curr_vecs)
+        start_lvl = 1
+    else:
+        visited_keys = np.unique(np.concatenate(visited_list))
+        print(f"  [断点恢复] 已加载 {mode} 前 {start_lvl - 1} 层，累计 {len(visited_keys)} 个代表元，从 Level {start_lvl} 继续...")
+    for lvl in range(start_lvl, max_levels + 1):
         t0 = time.perf_counter()
         num_parents = len(curr_vecs)
         if num_parents == 0:
             break
-        next_canon_list = []
-        next_keys_list = []
+        new_canon_list = []
+        new_keys_list = []
         batch_size = 32768
         for start in range(0, num_parents, batch_size):
             p_chunk = curr_vecs[start : start + batch_size]
@@ -88,25 +108,25 @@ def explore_subspace(mode: str, save_dir: str = "subspace_db", max_levels: int =
             c_vecs, c_proj = project_vecs_np(exp_arr, mode)
             c_keys = pack_proj_keys(c_proj)
             u_keys, u_idx = np.unique(c_keys, return_index=True)
-            next_keys_list.append(u_keys)
-            next_canon_list.append(c_vecs[u_idx])
-        all_keys = np.concatenate(next_keys_list)
-        all_vecs = np.concatenate(next_canon_list, axis=0)
-        u_keys, u_idx = np.unique(all_keys, return_index=True)
-        u_vecs = all_vecs[u_idx]
-        keep_mask = ~np.isin(u_keys, visited_keys, assume_unique=True)
-        new_keys = u_keys[keep_mask]
-        new_vecs = u_vecs[keep_mask]
-        if len(new_keys) == 0:
+            # 批内即时剔除所有已访问状态，彻底杜绝内存膨胀！
+            keep = ~np.isin(u_keys, visited_keys, assume_unique=True)
+            if np.any(keep):
+                new_keys_list.append(u_keys[keep])
+                new_canon_list.append(c_vecs[u_idx[keep]])
+        if not new_keys_list:
             print(f"Level {lvl:2d}: 新增 0 个状态 —— 子空间全集已彻底穷举完毕！")
             break
-        visited_keys = np.unique(np.concatenate([visited_keys, new_keys]))
+        all_new_keys = np.concatenate(new_keys_list)
+        all_new_vecs = np.concatenate(new_canon_list, axis=0)
+        u_keys, u_idx = np.unique(all_new_keys, return_index=True)
+        new_vecs = all_new_vecs[u_idx]
+        visited_keys = np.unique(np.concatenate([visited_keys, u_keys]))
         curr_vecs = new_vecs
-        level_counts.append(len(new_keys))
+        level_counts.append(len(u_keys))
         np.save(os.path.join(save_dir, f"{mode}_lvl_{lvl:02d}.npy"), curr_vecs)
         dt = time.perf_counter() - t0
         now_s = datetime.now().strftime("%H:%M:%S")
-        print(f"[{now_s}] Level {lvl:2d}: 新增典型代表元 {len(new_keys):9d} 个 | 累计 {len(visited_keys):10d} | 耗时 {dt:6.2f}s")
+        print(f"[{now_s}] Level {lvl:2d}: 新增典型代表元 {len(u_keys):9d} 个 | 累计 {len(visited_keys):10d} | 耗时 {dt:6.2f}s")
     print(f"\n>>> [{mode}] 探索总结 <<<")
     print(f"  最大最短步数 (上帝之数): {len(level_counts) - 1} 步")
     print(f"  48倍对称代表元总计: {sum(level_counts)} 个")
