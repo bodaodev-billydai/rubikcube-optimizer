@@ -9,6 +9,7 @@ from cube_core import (
 )
 from cube_symmetry import KnownCubeDB
 from rule_rewriter import FastRuleRewriter
+import numpy as np
 
 class LadderWindowOptimizer:
     def __init__(self, rules_file: str = "minimal_rules.json", db_prefix: str = "fin_"):
@@ -17,17 +18,51 @@ class LadderWindowOptimizer:
         self.db = KnownCubeDB(prefix=db_prefix)
         self.dead_9: set[bytes] = set()
         self.dead_10: set[bytes] = set()
+        self.bloom_bits = None
+        self.bloom_mask = np.uint64((1 << 30) - 1)  # 2^30 bits = 128 MB 内存位图
+        if self.db.depth >= 10:
+            self._build_lvl9_bloom()
         self.init_ms = (time.perf_counter() - t0) * 1000
+    def _build_lvl9_bloom(self):
+        import os
+        bloom_fn = f"{self.db.prefix}cube_10.bloom"
+        if os.path.exists(bloom_fn) and os.path.getsize(bloom_fn) == (1 << 27):
+            self.bloom_bits = np.fromfile(bloom_fn, dtype=np.uint64)
+            return
+        mm_low = self.db.mmaps[9]["low"]
+        bits = np.zeros(1 << 24, dtype=np.uint64)
+        step = 5_000_000
+        with np.errstate(over="ignore"):
+            for s in range(0, len(mm_low), step):
+                chunk = mm_low[s : s + step]
+                h1 = (chunk * np.uint64(0x9E3779B97F4A7C15)) >> np.uint64(34)
+                h2 = ((chunk ^ (chunk >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(34)
+                for h in (h1, h2):
+                    np.bitwise_or.at(bits, h >> np.uint64(6), np.uint64(1) << (h & np.uint64(63)))
+        bits.tofile(bloom_fn)
+        self.bloom_bits = bits
 
+    def _might_in_lvl9(self, kz: int) -> bool:
+        if self.bloom_bits is None:
+            return False
+        lo = np.uint64(kz & 0xFFFFFFFFFFFFFFFF)
+        with np.errstate(over="ignore"):
+            h1 = (lo * np.uint64(0x9E3779B97F4A7C15)) >> np.uint64(34)
+            if not (self.bloom_bits[int(h1 >> np.uint64(6))] & (np.uint64(1) << (h1 & np.uint64(63)))):
+                return False
+            h2 = ((lo ^ (lo >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(34)
+            return bool(self.bloom_bits[int(h2 >> np.uint64(6))] & (np.uint64(1) << (h2 & np.uint64(63))))
     def _lookup_bounded(self, state: tuple[int, ...], max_level: int) -> int:
         from cube_symmetry import get_canonical_info_vec
         kz, _, _, _ = get_canonical_info_vec(state)
         limit = min(self.db.depth - 1, max_level)
-        for lvl in range(limit + 1):
+        for lvl in range(min(limit, 8) + 1):
             if self.db._contains_in_level(lvl, kz):
                 return lvl
+        if limit >= 9 and self._might_in_lvl9(kz):
+            if self.db._contains_in_level(9, kz):
+                return 9
         return -1
-
     def _run_single_window_pass(self, turns: list[int], window_size: int, max_search_level: int) -> tuple[list[int], bool]:
         n = len(turns)
         if n < window_size:
@@ -49,7 +84,6 @@ class LadderWindowOptimizer:
                     return turns, True
             dead_cache.add(state_b)
         return turns, False
-
     def optimize_ladder(self, turns: tuple[int, ...]) -> tuple[int, ...]:
         cur = list(self.rewriter.optimize(turns))
         has_lvl9 = (self.db.depth >= 10)

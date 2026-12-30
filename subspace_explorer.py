@@ -76,8 +76,9 @@ def explore_subspace(mode: str, save_dir: str = "subspace_db", max_levels: int =
         fn = os.path.join(save_dir, f"{mode}_lvl_{lvl:02d}.npy")
         if os.path.exists(fn):
             arr = np.load(fn)
-            _, proj = project_vecs_np(arr, mode)
-            visited_list.append(pack_proj_keys(proj))
+            for b_start in range(0, len(arr), 65536):
+                _, proj = project_vecs_np(arr[b_start : b_start + 65536], mode)
+                visited_list.append(pack_proj_keys(proj))
             level_counts.append(len(arr))
             curr_vecs = arr
             start_lvl = lvl + 1
