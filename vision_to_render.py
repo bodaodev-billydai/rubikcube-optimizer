@@ -170,24 +170,45 @@ class InteractiveCubeVerifier:
             return
         import subprocess
         import sys
+        import time
         from cube_core import SOLVED_VEC, apply_turns_vec, format_turns
+        from kociemba_g1_solver import KociembaG1Solver
         from macro_constructive_solver import MachineCornerFirstSolver
 
-        print(f"\n正在极速生成公式构造解 vec = {self.current_vec} ...")
-        solver = MachineCornerFirstSolver(enable_suffix=False)
-        raw_sol = solver.solve_raw(self.current_vec, use_suffix=False)
-        opt_sol = solver.rewriter.optimize(raw_sol)
-        assert apply_turns_vec(self.current_vec, opt_sol) == SOLVED_VEC, "求解路径校验失败！"
+        print(f"\n正在求解实拍魔方状态 vec = {self.current_vec} ...")
+        t0 = time.perf_counter()
 
+        # 1. 必出公式构造解作为对比基准与100%安全兜底
+        macro_solver = MachineCornerFirstSolver(enable_suffix=False)
+        raw_sol = macro_solver.solve_raw(self.current_vec, use_suffix=False)
+
+        # 2. 尝试 G1 二阶段近上帝最优解，失败则自动退化为重写优化后的公式解
+        opt_sol = None
+        try:
+            g1_solver = KociembaG1Solver()
+            g1_res = g1_solver.solve(self.current_vec)
+            if g1_res is not None and apply_turns_vec(self.current_vec, g1_res) == SOLVED_VEC:
+                opt_sol = macro_solver.rewriter.optimize(g1_res)
+        except Exception as e:
+            print(f"[提示] G1求解异常，自动退化为公式构造解: {e}")
+
+        if opt_sol is None:
+            opt_sol = macro_solver.rewriter.optimize(raw_sol)
+            mode_tag = "公式构造降级解"
+        else:
+            mode_tag = "G1近上帝最优解"
+
+        assert apply_turns_vec(self.current_vec, opt_sol) == SOLVED_VEC, "求解路径校验失败！"
+        dt_ms = (time.perf_counter() - t0) * 1000
         raw_str = format_turns(raw_sol)
         opt_str = format_turns(opt_sol)
-        print(f"求解完成 ({len(opt_sol)} 步, 耗时 <50ms): {opt_str}")
+        print(f"求解完成 ({mode_tag}: {len(opt_sol)} 步 vs 公式解 {len(raw_sol)} 步, 耗时 {dt_ms:.1f} ms): {opt_str}")
 
         plt.close(self.fig)
         code = (
             "from cube_core import parse_path_str;"
             "from cube_render import animate_optimization_comparison;"
-            f"animate_optimization_comparison('实拍魔方自动复原演示 ({len(opt_sol)} 步)', "
+            f"animate_optimization_comparison('实拍魔方复原对比 (公式 {len(raw_sol)}步 vs {mode_tag} {len(opt_sol)}步)', "
             f"parse_path_str('{raw_str}'), parse_path_str('{opt_str}'), interval_ms=320)"
         )
         subprocess.Popen([sys.executable, "-c", code])

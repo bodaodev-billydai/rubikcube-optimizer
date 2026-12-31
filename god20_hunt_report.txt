@@ -1,0 +1,74 @@
+=== 夜间上帝之数(<=20步)多入口冲击实证报告 (样本数: 500) ===
+
+[  3/500] 快速: 21步 ( 43.0ms) -> 深度: 19步 ( 111.7ms) | B2F2LB2fDBdLB2D2F2R2dL2uD2B2F2
+[ 10/500] 快速: 23步 (622.1ms) -> 深度: 23步 (  23.0ms) | UlR2FUBrU2bUluR2B2uR2B2D2F2DL2B2d
+[ 20/500] 快速: 22步 ( 40.7ms) -> 深度: 21步 ( 124.7ms) | ulB2F2L2uR2UlfDB2R2B2L2uL2F2uF2U
+[ 30/500] 快速: 22步 (283.3ms) -> 深度: 22步 (  68.4ms) | FdL2uBL2R2FluL2R2dR2uF2U2F2L2uL2D
+[ 40/500] 快速: 23步 ( 89.5ms) -> 深度: 23步 (   2.5ms) | UD2BrU2BL2bD2RF2L2UB2D2L2uF2UF2U2B2L2
+[ 42/500] 快速: 17步 (118.5ms) -> 深度: 17步 (  13.6ms) | fD2lRD2LbD2L2F2R2B2uD2F2L2U2
+[ 50/500] 快速: 24步 (1717.0ms) -> 深度: 24步 (   4.5ms) | uB2lR2BdLRD2buF2L2B2L2U2B2uB2uB2F2L2d
+[ 60/500] 快速: 23步 (773.5ms) -> 深度: 23步 (   0.9ms) | DF2RbF2UR2ulUD2B2R2DL2F2DL2dR2B2UR2
+[ 70/500] 快速: 23步 (509.9ms) -> 深度: 23步 (  99.5ms) | RU2fRdbuFrUR2B2uL2F2L2B2L2U2R2uB2U2
+[ 80/500] 快速: 23步 (401.9ms) -> 深度: 23步 (  32.8ms) | uDBL2fDBLrFrB2L2UL2dF2UD2F2L2R2u
+[ 89/500] 快速: 19步 (  3.5ms) -> 深度: 19步 (   2.2ms) | F2ufuD2B2LFUL2dL2DL2U2R2DF2d
+[ 90/500] 快速: 23步 (478.7ms) -> 深度: 23步 (  61.2ms) | ULB2RB2FldrUR2dR2D2F2UB2DL2DR2B2L2
+[ 95/500] 快速: 19步 ( 65.0ms) -> 深度: 19步 (   0.6ms) | LD2R2fDB2DBD2RF2U2R2D2R2DB2uL2
+[100/500] 快速: 22步 (145.1ms) -> 深度: 22步 (  94.1ms) | fUBLRDL2frbR2uDR2DF2uF2U2B2F2R2
+[110/500] 快速: 24步 (125.8ms) -> 深度: 24步 (   3.8ms) | DrD2lbdLUfRdF2R2UF2DB2L2DF2R2UB2D
+[120/500] 快速: 22步 (231.7ms) -> 深度: 22步 (  48.1ms) | BlFRDF2D2LFlUF2DB2F2UB2DR2F2dF2
+[130/500] 快速: 20步 (  5.7ms) -> 深度: 20步 (  35.8ms) | uDF2LRuF2LBuR2B2uF2D2R2F2R2F2U
+[137/500] 快速: 19步 (  9.3ms) -> 深度: 19步 (   6.2ms) | dbLU2BFdlR2B2UL2R2B2U2L2DR2F2
+[140/500] 快速: 22步 ( 10.7ms) -> 深度: 22步 (  10.1ms) | B2UR2uD2F2uRBUL2B2uB2UR2dF2uB2U2B2
+[150/500] 快速: 24步 (119.5ms) -> 深度: 24步 (   2.1ms) | ldL2FU2lUbuRB2UR2dB2U2R2DB2L2DB2R2d
+[160/500] 快速: 22步 (337.8ms) -> 深度: 22步 (  60.7ms) | bR2U2dblUR2UFU2L2F2dL2DR2F2DL2B2F2
+[170/500] 快速: 22步 (368.0ms) -> 深度: 22步 (   4.8ms) | flRB2D2BLdB2RD2R2uB2UL2F2R2dL2F2U
+[180/500] 快速: 24步 (424.4ms) -> 深度: 24步 ( 249.5ms) | lDRBurB2lBU2L2B2F2DF2L2U2R2UR2UL2dR2
+[187/500] 快速: 21步 ( 89.5ms) -> 深度: 19步 ( 117.7ms) | R2fdR2U2RULF2L2DL2UD2L2B2U2R2B2
+[188/500] 快速: 18步 (283.4ms) -> 深度: 18步 (   8.2ms) | druD2F2L2RFRB2dL2F2uL2F2L2d
+[190/500] 快速: 23步 (204.6ms) -> 深度: 23步 ( 109.3ms) | RfldB2LdLbLB2U2L2B2R2B2U2R2B2DR2DB2
+[200/500] 快速: 22步 (580.3ms) -> 深度: 22步 (  96.4ms) | U2F2rBldfLruB2DR2B2uF2dF2uB2D2F2
+[210/500] 快速: 22步 (729.4ms) -> 深度: 22步 (   1.6ms) | lBD2fL2B2fLFL2F2uF2L2dR2UF2R2dB2u
+[220/500] 快速: 24步 (1001.8ms) -> 深度: 24步 (   3.8ms) | RUrB2R2fLUdRL2DL2R2F2dF2dB2U2F2L2uB2
+[230/500] 快速: 25步 (1068.6ms) -> 深度: 25步 (   2.4ms) | U2LBUdRU2R2FLUL2UR2B2F2U2L2dF2dB2L2uL2
+[233/500] 快速: 20步 (144.6ms) -> 深度: 19步 (  72.2ms) | rBDlR2FlFL2R2B2R2dB2uF2L2B2F2
+[240/500] 快速: 21步 ( 84.3ms) -> 深度: 21步 (   0.8ms) | UlF2LUBFufuD2R2UF2dB2L2R2UR2F2
+[250/500] 快速: 23步 (672.4ms) -> 深度: 23步 ( 640.7ms) | fRbF2DBlBRF2dR2dB2UB2R2F2L2UB2F2L2
+[260/500] 快速: 22步 (167.5ms) -> 深度: 22步 (  79.9ms) | ldLrbR2FR2FrUDL2dR2B2DR2uF2DF2
+[270/500] 快速: 21步 ( 20.1ms) -> 深度: 21步 (   0.9ms) | ufLUlD2rU2BUB2L2U2F2L2uF2D2R2F2d
+[280/500] 快速: 22步 (489.3ms) -> 深度: 22步 (   9.9ms) | uLUD2fRfRblU2B2L2U2F2dL2R2dR2dL2
+[290/500] 快速: 22步 (3511.7ms) -> 深度: 22步 (   8.4ms) | LRB2FR2URDrfUD2L2B2DR2dR2F2uB2R2
+[300/500] 快速: 21步 (226.8ms) -> 深度: 21步 ( 306.8ms) | lU2BLfL2UrfL2B2R2dL2DL2R2F2DF2R2
+[310/500] 快速: 22步 (946.7ms) -> 深度: 22步 (  89.8ms) | lBDrB2fUfLUdF2uL2DR2dB2L2uF2L2
+[313/500] 快速: 22步 (528.8ms) -> 深度: 19步 ( 393.7ms) | fDlufUB2R2bU2L2uF2UR2B2L2B2u
+[320/500] 快速: 22步 (131.6ms) -> 深度: 22步 (   9.7ms) | lR2flBLuRbFU2L2UB2dB2R2dL2dR2u
+[322/500] 快速: 18步 ( 91.1ms) -> 深度: 18步 (   2.9ms) | URuR2fUrF2RB2U2R2uB2R2F2uR2
+[330/500] 快速: 23步 (375.2ms) -> 深度: 21步 (1109.2ms) | dLDFLBFrdfudB2uR2U2R2B2R2B2d
+[340/500] 快速: 21步 ( 96.1ms) -> 深度: 21步 (  65.4ms) | blRflBD2lD2BF2UF2U2R2dF2DF2UR2
+[350/500] 快速: 23步 (1270.5ms) -> 深度: 23步 (  63.6ms) | UL2U2fR2uBdLDRB2U2F2UR2DL2DL2D2F2D
+[352/500] 快速: 19步 (631.3ms) -> 深度: 19步 (  11.4ms) | ruBdLuF2RbUL2R2B2DB2F2R2F2U2
+[360/500] 快速: 22步 (180.5ms) -> 深度: 22步 (  72.4ms) | U2BdbuLRudrL2UB2udB2dL2B2F2dB2
+[370/500] 快速: 22步 (263.0ms) -> 深度: 22步 (  11.3ms) | UlbDfrdrD2bUF2R2F2R2U2DL2U2F2L2F2
+[378/500] 快速: 21步 (235.1ms) -> 深度: 19步 ( 145.6ms) | F2R2UL2BdfLrDL2R2UF2L2R2U2L2R2
+[380/500] 快速: 21步 (272.9ms) -> 深度: 21步 (  29.9ms) | U2B2LfLdfU2bU2R2DR2DF2UL2F2L2UB2
+[388/500] 快速: 19步 (588.8ms) -> 深度: 19步 (  17.2ms) | dfUfLbUlFR2U2R2UB2R2DF2dF2
+[390/500] 快速: 23步 (1051.5ms) -> 深度: 23步 ( 508.3ms) | UBF2UD2B2lU2RFB2DB2L2DL2DR2B2dL2uB2
+[400/500] 快速: 21步 ( 75.6ms) -> 深度: 21步 (  82.9ms) | rFLuL2bLU2lD2F2L2B2F2dL2B2dB2UF2
+[410/500] 快速: 20步 ( 20.0ms) -> 深度: 20步 (   6.5ms) | B2DrB2lB2uFlU2R2DR2DL2DB2D2R2F2
+[420/500] 快速: 21步 (798.5ms) -> 深度: 21步 ( 163.9ms) | RDfdrdRF2RuB2UB2R2B2dF2D2L2R2D
+[429/500] 快速: 18步 (  9.1ms) -> 深度: 18步 (   0.7ms) | LURUDlUDBuL2F2U2DB2R2D2L2
+[430/500] 快速: 24步 (163.8ms) -> 深度: 24步 (   8.3ms) | uF2DBU2F2UlRfU2L2UF2L2DR2uB2DL2DB2D2
+[440/500] 快速: 21步 (284.1ms) -> 深度: 21步 (   3.9ms) | UrBdRfU2L2B2rBUDR2B2R2B2D2L2F2U
+[450/500] 快速: 23步 (1476.4ms) -> 深度: 23步 ( 204.5ms) | L2FLDlU2BRbuL2dB2R2dB2R2DB2R2dF2D
+[460/500] 快速: 22步 ( 93.0ms) -> 深度: 22步 (  63.9ms) | L2dRD2LRBDRUR2DR2UB2F2DL2B2L2F2L2
+[470/500] 快速: 19步 (  7.5ms) -> 深度: 19步 (  18.1ms) | lBR2bRUbLU2B2dB2L2F2U2F2uB2d
+[480/500] 快速: 22步 (183.0ms) -> 深度: 22步 (  49.5ms) | frdblUfLuFB2U2F2UB2uB2L2B2U2F2U
+[490/500] 快速: 22步 (411.1ms) -> 深度: 22步 (   4.8ms) | UB2F2lB2LFUfRB2R2dF2uB2uR2U2R2F2u
+[497/500] 快速: 18步 ( 30.7ms) -> 深度: 18步 (  53.5ms) | ldrBR2BL2R2U2L2F2UR2F2DR2U2D
+[500/500] 快速: 22步 (191.9ms) -> 深度: 22步 (   6.6ms) | UlFuF2U2L2FDlD2F2L2B2F2L2dF2UF2R2U2
+
+========================================================================
+测试完成! 共 500 组随机25步打乱统计:
+  1. 快速 G1 模式 : 平均 22.07 步 | 平均耗时 361.7 ms
+  2. 深度多入口G1 : 平均 21.95 步 | 平均耗时 72.2 ms
+  3. 达到上帝之数 (<=20步) 比例: 60/500 (12.0%)
+  4. 步数分布直方图: {17: 1, 18: 4, 19: 11, 20: 44, 21: 98, 22: 168, 23: 133, 24: 39, 25: 2}
