@@ -6,6 +6,7 @@ __pycache__/
 *.bloom
 *.partial
 *.next
+*.jpg
 raw_*
 subspace_db/
 checkpoint.txt
