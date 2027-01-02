@@ -172,31 +172,29 @@ class InteractiveCubeVerifier:
         import sys
         import time
         from cube_core import SOLVED_VEC, apply_turns_vec, format_turns
-        from kociemba_g1_solver import KociembaG1Solver
         from macro_constructive_solver import MachineCornerFirstSolver
+        from six_way_god20_solver import SixWayGod20Solver
 
         print(f"\n正在求解实拍魔方状态 vec = {self.current_vec} ...")
         t0 = time.perf_counter()
 
-        # 1. 必出公式构造解作为对比基准与100%安全兜底
         macro_solver = MachineCornerFirstSolver(enable_suffix=False)
         raw_sol = macro_solver.solve_raw(self.current_vec, use_suffix=False)
 
-        # 2. 尝试 G1 二阶段近上帝最优解，失败则自动退化为重写优化后的公式解
         opt_sol = None
         try:
-            g1_solver = KociembaG1Solver()
-            g1_res = g1_solver.solve(self.current_vec)
-            if g1_res is not None and apply_turns_vec(self.current_vec, g1_res) == SOLVED_VEC:
-                opt_sol = macro_solver.rewriter.optimize(g1_res)
+            god_solver = SixWayGod20Solver()
+            res = god_solver.solve_six_way(self.current_vec, target_cap=20, extra_depth=2, cands_per_view=180, time_budget_ms=600.0)
+            if res and apply_turns_vec(self.current_vec, res) == SOLVED_VEC:
+                opt_sol = res
         except Exception as e:
-            print(f"[提示] G1求解异常，自动退化为公式构造解: {e}")
+            print(f"[提示] 六路G1求解异常，自动退化为公式构造解: {e}")
 
         if opt_sol is None:
             opt_sol = macro_solver.rewriter.optimize(raw_sol)
             mode_tag = "公式构造降级解"
         else:
-            mode_tag = "G1近上帝最优解"
+            mode_tag = "六路G1近上帝最优解"
 
         assert apply_turns_vec(self.current_vec, opt_sol) == SOLVED_VEC, "求解路径校验失败！"
         dt_ms = (time.perf_counter() - t0) * 1000

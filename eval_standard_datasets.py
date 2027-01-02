@@ -34,7 +34,7 @@ def evaluate_file(
     six_solver: SixWayGod20Solver,
     tri_solver: TriAxisGod20Solver,
     max_samples: int = 100,
-    time_budget_ms: float = 800.0,
+    time_budget_ms: float = 950.0,
 ):
     if not os.path.exists(filename):
         print(f"[跳过] 未找到文件: {filename}")
@@ -76,7 +76,7 @@ def evaluate_file(
         # 3. 六路视角黄金入口 G1 (3轴 × 正反逆元)
         t2 = time.perf_counter()
         sol_six = six_solver.solve_six_way(
-            state, target_cap=20, extra_depth=2, cands_per_view=200, time_budget_ms=time_budget_ms
+            state, target_cap=20, time_budget_ms=time_budget_ms
         )
         dt_six = (time.perf_counter() - t2) * 1000
 
@@ -122,8 +122,8 @@ if __name__ == "__main__":
     print(f"三路同框对比评估器就绪 (共享内存表初始化耗时: {six_solver.init_ms:.1f} ms)\n", flush=True)
 
     for fn, limit in [
-        ("cube_random10.txt", 10),
-        ("cube_random100.txt", 100),
         ("cube_random1000.txt", 1000),
+        ("cube_random100.txt", 100),
+        ("cube_random10.txt", 10),
     ]:
         evaluate_file(fn, six_solver, tri_solver, max_samples=limit, time_budget_ms=800.0)
